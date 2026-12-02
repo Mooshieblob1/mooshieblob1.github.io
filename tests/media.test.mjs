@@ -16,7 +16,6 @@ test('all thumbnail and modal candidates use same-origin media delivery', () => 
   assert.equal(post.thumbnailUrls[0], '/api/media' + path);
   assert.equal(post.fullUrls[0], `/api/media/original/b9/a3/${hash}.png`);
   assert.ok([...post.thumbnailUrls, ...post.fullUrls].every(url => url.startsWith('/api/media/')));
-  assert.equal(post.postUrl, 'https://aibooru.online/posts/176191');
 });
 
 test('media route streams verified bytes even with a generic upstream MIME type', async () => {

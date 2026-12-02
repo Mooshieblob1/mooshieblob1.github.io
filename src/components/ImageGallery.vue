@@ -3,7 +3,7 @@ import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue';
 import { loadGallery } from '../lib/gallery.mjs';
 interface GalleryImage {
   id: number; width: number; height: number;
-  thumbnailUrls: string[]; fullUrls: string[]; alt: string; postUrl: string;
+  thumbnailUrls: string[]; fullUrls: string[]; alt: string;
 }
 const images = ref<GalleryImage[]>([]);
 const loading = ref(true);
@@ -104,7 +104,6 @@ onUnmounted(() => {
       <div v-if="selectedImage" class="viewer">
         <div class="viewer-toolbar">
           <span>{{ selectedIndex + 1 }} / {{ images.length }}</span>
-          <a :href="selectedImage.postUrl" target="_blank" rel="noopener noreferrer">View on AIbooru ↗</a>
           <button class="icon-button" type="button" aria-label="Close image" autofocus @click="closeImage">×</button>
         </div>
         <div class="viewer-image">
@@ -113,7 +112,7 @@ onUnmounted(() => {
             @load="fullLoaded = true" @error="fullAttempt++; fullLoaded = false" />
           <span v-if="!fullLoaded && fullAttempt < selectedImage.fullUrls.length" class="viewer-loading" role="status">Loading image…</span>
           <div v-if="fullAttempt >= selectedImage.fullUrls.length" class="viewer-error" role="status">
-            <p>This image couldn’t be loaded.</p><a :href="selectedImage.postUrl" target="_blank" rel="noopener noreferrer">Open the original post ↗</a>
+            <p>This image could not be loaded.</p><button class="button secondary" type="button" @click="fullAttempt = 0; fullLoaded = false">Try again</button>
           </div>
         </div>
         <div class="viewer-navigation">

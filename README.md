@@ -5,7 +5,7 @@ Blob’s profile, AI image gallery, about page, and image request form. Built wi
 ## Pages
 
 - `/` — Profile, social links, and MooshieUI in a viewport-sized desktop composition.
-- `/images` — AIbooru gallery with native lazy loading and a keyboard-accessible image viewer.
+- `/images` - Curated General-rated AI image gallery with native lazy loading and a keyboard-accessible image viewer.
 - `/about` — Blob’s bio and interests.
 - `/submit` — Image ideas sent through the existing FormSubmit.co form.
 
@@ -17,13 +17,13 @@ The site uses normal page links and short cross-document transitions where suppo
 
 The previous gallery depended on a separately deployed Worker that currently returns Cloudflare error 1042 (`workers_dev_script_not_found`). It also assumed media variants always existed at indices 1 and 3.
 
-The gallery requests `/api/images?rating=g` on the site's own origin. `server/gallery-api.mjs` fetches the public AIbooru posts API with `blob_(artist) rating:g` and a limit of 100. Only General (`g`) posts are returned or displayed; Sensitive (`s`), Questionable (`q`), Explicit (`e`), and missing or unknown ratings are excluded by both the server and client. The fixed query cannot be overridden by visitors. Successful responses may be cached for five minutes under a General-only cache key; unavailable, invalid, and timed-out responses remain uncached and show a retry state.
+The gallery requests `/api/images?rating=g` on the site's own origin. `server/gallery-api.mjs` fetches only `rating:g` posts with a limit of 100. Only General (`g`) posts are returned or displayed; non-General and missing or unknown ratings are excluded by both the server and client. The fixed query cannot be overridden by visitors. Successful responses may be cached for five minutes under a General-only cache key; unavailable, invalid, and timed-out responses remain uncached and show a retry state.
 
 `src/lib/gallery.mjs` validates the response, removes invalid/deleted/duplicate records, accepts legacy top-level image URLs, and selects optional media variants by size and type. Both thumbnails and full-size images fall back through available URLs. The native dialog supports focus management, arrow-key navigation, and Escape.
 
-CDN thumbnail and original URLs are served through `/api/media/...` on this site's origin. The Worker accepts only AIbooru's fixed CDN and content-addressed raster paths, does not follow redirects or forward visitor credentials, and checks image signatures before serving or caching a response. HTML error pages remain uncached errors instead of reaching an image element. Verified files stream through with the correct image content type and can be cached for a day.
+CDN thumbnail and original URLs are served through `/api/media/...` on this site's origin. The Worker accepts only content-addressed raster paths from the configured CDN, does not follow redirects or forward visitor credentials, and checks image signatures before serving or caching a response. HTML error pages remain uncached errors instead of reaching an image element. Verified files stream through with the correct image content type and can be cached for a day.
 
-Live upstream API and CDN availability still depends on AIbooru. Tests use fixtures and controlled HTTP responses; they do not imply a successful live upstream check.
+Live upstream API and CDN availability depends on the upstream feed. Tests use fixtures and controlled HTTP responses; they do not imply a successful live upstream check.
 
 ## Development
 

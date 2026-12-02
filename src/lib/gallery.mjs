@@ -16,7 +16,7 @@ function imageUrl(value) {
 }
 const uniqueUrls = values => [...new Set(values.map(imageUrl).filter(Boolean))];
 
-// AIbooru's optional variants are not ordered or guaranteed to have four entries.
+// Optional media variants are not ordered or guaranteed to have four entries.
 export function normalizePost(post) {
   if (!isRecord(post) || post.rating !== 'g' || !Number.isSafeInteger(Number(post.id)) || Number(post.id) <= 0 || post.is_deleted === true) return null;
   const asset = isRecord(post.media_asset) ? post.media_asset : {};
@@ -35,7 +35,7 @@ export function normalizePost(post) {
   const tags = typeof post.tag_string === 'string' ? post.tag_string : '';
   const characters = typeof post.tag_string_character === 'string' ? post.tag_string_character : '';
   const caption = (characters || tags).split(' ').filter(Boolean).slice(0, 8).join(', ').replaceAll('_', ' ');
-  return { id: Number(post.id), width, height, thumbnailUrls: thumbnailUrls.map(url => mediaSource(new URL(url))), fullUrls: fullUrls.map(url => mediaSource(new URL(url))), alt: caption || `AIbooru image ${post.id}`, postUrl: `https://aibooru.online/posts/${Number(post.id)}` };
+  return { id: Number(post.id), width, height, thumbnailUrls: thumbnailUrls.map(url => mediaSource(new URL(url))), fullUrls: fullUrls.map(url => mediaSource(new URL(url))), alt: caption || `Gallery image ${post.id}` };
 }
 
 export function normalizeGallery(payload) {

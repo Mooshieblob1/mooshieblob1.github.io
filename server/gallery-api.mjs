@@ -1,4 +1,4 @@
-// This artist tag is also present in the original gallery's AIbooru image URLs.
+// Fixed General-rated upstream feed for the gallery endpoint.
 export const UPSTREAM_URL = 'https://aibooru.online/posts.json?tags=blob_%28artist%29+rating%3Ag&limit=100';
 const json = (body, status = 200, headers = {}) => Response.json(body, { status, headers: { 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store', ...headers } });
 
@@ -14,13 +14,13 @@ export async function handleGalleryRequest(request, { fetcher = fetch, cache, co
       headers: { Accept: 'application/json', 'User-Agent': 'MooshieblobGallery/1.0 (https://mooshieblob.com)' },
       signal: AbortSignal.timeout(12000),
     });
-    if (!response.ok) return json({ error: 'AIbooru is temporarily unavailable. Please try again shortly.' }, 502);
+    if (!response.ok) return json({ error: 'The image feed is temporarily unavailable. Please try again shortly.' }, 502);
     const payload = await response.json();
-    if (!Array.isArray(payload)) return json({ error: 'AIbooru returned an unexpected response.' }, 502);
+    if (!Array.isArray(payload)) return json({ error: 'The image feed returned an unexpected response.' }, 502);
     const result = json(payload.filter(post => post?.rating === 'g'), 200, { 'Cache-Control': 'public, max-age=300, s-maxage=300' });
     if (cache && context) context.waitUntil(cache.put(key, result.clone()).catch(() => {}));
     return request.method === 'HEAD' ? new Response(null, result) : result;
   } catch {
-    return json({ error: 'AIbooru could not be reached. Please try again shortly.' }, 502);
+    return json({ error: 'The image feed could not be reached. Please try again shortly.' }, 502);
   }
 }
