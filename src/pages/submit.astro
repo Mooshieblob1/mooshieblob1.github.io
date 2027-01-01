@@ -1,28 +1,39 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
+import InfoTip from '../components/ui/InfoTip.vue';
 ---
-<BaseLayout title="Submit an idea — Blob" description="Have an image in mind? Send your idea to Blob.">
+<BaseLayout title="Submit an idea - Blob" description="Send an AI image request to Blob.">
   <div class="shell inner-page submit-page">
     <div class="submit-grid">
-      <div class="submit-intro"><p class="eyebrow">YOUR IDEA, MY NEXT EXPERIMENT</p><h1>Something<br />on your <span class="yellow">mind?</span></h1><p class="page-intro">A character, a scene, or a wonderfully specific idea.<br />Send an image request my way.</p><div class="submit-mascot"><img src="/assets/images/raingirl.webp" alt="Ratgirl mascot waiting to hear your idea" width="1248" height="1856" /><span aria-hidden="true">I’m listening.</span></div></div>
+      <div class="submit-intro">
+        <h1>Submit an <span class="yellow">idea</span></h1>
+        <div class="submit-mascot"><img src="/assets/images/raingirl.webp" alt="Ratgirl mascot in a yellow raincoat" width="1280" height="1856" /></div>
+      </div>
       <div class="request-panel">
         <aside class="issues-notice" aria-labelledby="issues-notice-title">
-          <p class="eyebrow">USING MOOSHIEUI?</p>
-          <h2 id="issues-notice-title">Please send MooshieUI feedback to GitHub.</h2>
-          <p>Bugs, feature requests and any other feedback about MooshieUI should go in as a GitHub issue, not through this form. I have no way to reply to form messages, so I can't give you an estimate or even let you know I've seen it. On GitHub I can answer, ask follow-up questions and keep you posted.</p>
-          <a class="button primary" href="https://github.com/Mooshieblob1/MooshieUI/issues/new/choose" target="_blank" rel="noopener noreferrer">Open a MooshieUI issue <span aria-hidden="true">↗</span></a>
-          <a class="text-link" href="https://github.com/Mooshieblob1/MooshieUI/issues" target="_blank" rel="noopener noreferrer">See existing issues <span aria-hidden="true">↗</span></a>
+          <h2 id="issues-notice-title">MooshieUI feedback goes on GitHub</h2>
+          <p>Report MooshieUI bugs, feature requests, and feedback as GitHub issues instead of this form. Form messages have no reply address, so I can't respond or share updates.</p>
+          <div class="issues-actions">
+            <a class="button primary" href="https://github.com/Mooshieblob1/MooshieUI/issues/new/choose" target="_blank" rel="noopener noreferrer">Open a MooshieUI issue <span aria-hidden="true">↗</span></a>
+            <a class="text-link" href="https://github.com/Mooshieblob1/MooshieUI/issues" target="_blank" rel="noopener noreferrer">See existing issues <span aria-hidden="true">↗</span></a>
+          </div>
         </aside>
-        <h2>Leave an idea.</h2><p class="form-description">Tell me what image you’d like to see.</p>
-        <div id="submission-success" class="success-message" role="status" hidden>Thanks for sharing your idea.</div>
+        <h2>Image idea</h2>
+        <div id="submission-success" class="success-message" role="status" hidden>Idea sent.</div>
         <form action="https://formsubmit.co/blob@mooshieblob.com" method="POST" data-astro-reload>
           <input type="text" name="_honey" class="honeypot" aria-hidden="true" tabindex="-1" autocomplete="off" />
           <input type="hidden" name="_subject" value="New image request from mooshieblob.com" />
           <input id="form-return" type="hidden" name="_next" value="https://mooshieblob.com/submit?submitted=1" />
-          <label for="idea">Your image idea</label>
-          <textarea id="idea" name="message" rows="8" maxlength="5000" placeholder="I’m thinking of…" required aria-describedby="idea-hint"></textarea>
-          <p id="idea-hint" class="field-hint">Characters, setting, mood — as much detail as you like.</p>
-          <button type="submit" class="button primary">Send idea <span aria-hidden="true">↗</span></button>
+          <div class="field-label-row">
+            <label for="idea">Prompt or description</label>
+            <InfoTip
+              client:load
+              label="What to include"
+              text="Describe characters, setting, or mood. Up to 5,000 characters."
+            />
+          </div>
+          <textarea id="idea" name="message" rows="8" maxlength="5000" placeholder="Describe characters, setting, or mood..." required></textarea>
+          <button type="submit" class="button primary submit-button">Send idea <span aria-hidden="true">↗</span></button>
         </form>
       </div>
     </div>

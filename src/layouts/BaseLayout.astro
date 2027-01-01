@@ -2,7 +2,7 @@
 import SecurityHead from '../components/SecurityHead.astro';
 import '../styles/style.css';
 interface Props { title?: string; description?: string; }
-const { title = 'Blob — Mooshieblob', description = 'Blob’s corner of the internet. Web projects, AI images, games, and anime.' } = Astro.props;
+const { title = 'Blob - Mooshieblob', description = 'Blob (Mooshieblob): web projects, AI images, games, and anime.' } = Astro.props;
 const path = Astro.url.pathname.replace(/\/$/, '') || '/';
 const links = [{ href: '/', label: 'Profile' }, { href: '/images', label: 'Images' }, { href: '/about', label: 'About' }, { href: '/submit', label: 'Submit an idea' }];
 ---
@@ -38,7 +38,7 @@ const links = [{ href: '/', label: 'Profile' }, { href: '/images', label: 'Image
     </header>
     <main id="main-content"><slot /></main>
     <footer class="site-footer shell">
-      <a href="/" class="footer-brand"><img src="/assets/images/bloblogo.webp" alt="Blob home" width="979" height="729" /><span class="footer-note">A little corner of the internet.</span></a>
+      <a href="/" class="footer-brand"><img src="/assets/images/bloblogo.webp" alt="Blob home" width="979" height="729" /></a>
       <span class="copyright">© {new Date().getFullYear()} Mooshieblob</span>
       <a href="https://github.com/Mooshieblob1/" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
     </footer>
