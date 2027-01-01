@@ -4,50 +4,52 @@ How this site supports keyboard users, screen readers, and WCAG-oriented practic
 
 ## Implemented features
 
-### Layouts (`src/layouts/BaseLayout.astro`, `NoRainLayout.astro`)
+### Layout and navigation (`src/layouts/BaseLayout.astro`)
 
 - Skip-to-main link (visible on focus)
-- Global focus-visible styles (yellow outline)
+- Global focus-visible styles (`#ffd23e` outline)
 - Semantic landmarks: `<main>`, `<nav>`, `<footer>`
 - `.sr-only` utility for screen-reader-only text
+- Mobile navigation links sized to at least 44px height
 
-### Social links (`src/components/SocialLinks.vue`)
+### Home profile (`src/pages/index.astro`, `src/components/RainEffect.vue`)
 
-- `aria-label` on each outbound link
-- Decorative SVGs marked `aria-hidden="true"`
-- Navigation region with `aria-label="Social media links"`
+- `RainEffect.vue` includes a keyboard-focusable Pause/Resume rain button with a steady width and 44px mobile touch height
+- `prefers-reduced-motion` pauses rain automatically and disables motion transitions
+- Full clickable `.project-feature` card implemented as a single `<a>` without nested interactive controls
+- Social links region labeled with `aria-label="Social links"`
 
 ### Submit form (`src/pages/submit.astro`)
 
 - Honeypot field with `aria-hidden="true"` and `tabindex="-1"`
-- Associated `<label>` for the message field
+- Associated `<label>` for the prompt field
+- Portaled `<InfoTip />` (`src/components/ui/InfoTip.vue`) with `aria-expanded`, `aria-describedby`, and Escape key dismissal
 
 ### Image gallery (`src/components/ImageGallery.vue`)
 
-- Loading state: `role="status"`, `aria-live="polite"`
-- Grid items: keyboard activation (Enter/Space), descriptive `aria-label`
-- Modal: `role="dialog"`, `aria-modal="true"`, Escape to close
-- Arrow keys navigate between images in the modal
-- Focus restored to the triggering element on close
-- Close button with `aria-label`
+- Loading state uses layout-matched `<Skeleton />` geometry inside `role="status"` (`aria-label="Loading images"`)
+- Grid items: full clickable `<button>` tiles with descriptive `aria-label` and keyboard activation (Enter/Space)
+- Modal viewer: native `<dialog>` (`aria-label="Enlarged image"`) with Escape to close, arrow-key navigation, and focus restoration to the triggering element
+- Shared `<Spinner />` status indicator overlaid cleanly over the steady-height media frame
+- Portaled `<InfoTip />` inside `<dialog>` renders via `popover="manual"` and intercepts Escape in capture phase before closing the viewer
+- Close button (`44x44px`) with `aria-label="Close image"`
 
-### Global UX
+### Global UX and CLS
 
-- Text selection enabled on readable content; disabled on buttons where appropriate
-- Touch devices: cursor follower hidden (no misleading pointer UI)
+- All `<img>` elements include explicit intrinsic `width` and `height` attributes (and CSS `aspect-ratio` where scaled)
+- Counters use `font-variant-numeric: tabular-nums`
+- Text selection enabled on readable content
 
 ## Manual testing
 
-1. **Keyboard** — Tab through nav, gallery, modal, and form; confirm focus rings and skip link.
-2. **Screen reader** — NVDA, JAWS, or VoiceOver; verify link names and loading announcements.
-3. **Automated** — axe DevTools, WAVE, or Lighthouse accessibility audit.
+1. **Keyboard** - Tab through nav, tooltips, project card, gallery, modal viewer, and form; verify focus rings, Escape priority, and skip link.
+2. **Screen reader** - NVDA, JAWS, or VoiceOver; verify link names, tooltip announcements, and loading status regions.
+3. **Automated** - Run `pnpm test` (`tests/ui-audit.test.mjs`) and inspect with axe DevTools, WAVE, or Lighthouse.
 
 ## Future improvements
 
-- `prefers-reduced-motion` for rain, splash, and gallery animations
-- Verify color contrast meets WCAG AA (4.5:1 for body text)
-- Ensure touch targets are at least 44×44 px
-- Accessible error messaging if client-side validation is added
+- Verify color contrast meets WCAG AA (4.5:1 for body text) across every state
+- Accessible inline validation summary if client-side form checks are added
 
 ## Resources
 

@@ -1,15 +1,15 @@
-# Blob — mooshieblob.com
+# Blob - mooshieblob.com
 
-Blob’s profile, AI image gallery, about page, and image request form. Built with Astro 5, Vue 3, and Tailwind CSS, using the original ratgirl artwork and a navy/yellow palette.
+Blob's profile, AI image gallery, about page, and image request form. Built with Astro 5, Vue 3, and Tailwind CSS, using the original ratgirl artwork and a navy/yellow palette.
 
 ## Pages
 
-- `/` — Profile, social links, and MooshieUI in a viewport-sized desktop composition.
-- `/images` — AIbooru gallery with native lazy loading and a keyboard-accessible image viewer.
-- `/about` — Blob’s bio and interests.
-- `/submit` — Image ideas sent through the existing FormSubmit.co form.
+- `/` - Profile, social links, and MooshieUI in a viewport-sized desktop composition.
+- `/images` - AIbooru gallery with native lazy loading, layout-matched skeletons, and a keyboard-accessible image viewer.
+- `/about` - Blob's bio and interests.
+- `/submit` - Image ideas sent through the existing FormSubmit.co form.
 
-The profile centres the original Blob logo and ratgirl in a layered rain scene. Drops splash against the artwork’s alpha silhouettes, with swept collision checks for thin edges and scene-relative coordinates that remain aligned while scrolling or resizing. Desktop pointers can deflect nearby rain. A pause control and reduced-motion support are included, and animation stops while the scene or tab is hidden.
+The profile centres the original Blob logo and ratgirl in a layered rain scene. Drops splash against the artwork's alpha silhouettes, with swept collision checks for thin edges and scene-relative coordinates that remain aligned while scrolling or resizing. Desktop pointers can deflect nearby rain. A pause control and reduced-motion support are included, and animation stops while the scene or tab is hidden.
 
 The site uses normal page links and short cross-document transitions where supported. The interface is available immediately, without a splash screen or scroll lock.
 
@@ -32,7 +32,7 @@ Use Node 22+ and pnpm. Existing dependency versions and the lockfile are retaine
 ```sh
 pnpm install
 pnpm dev       # Astro, including the local /api/images middleware
-pnpm test      # Gallery normalization, failures, and Worker routing
+pnpm test      # Gallery normalization, failures, Worker routing, and UI rules
 pnpm build     # Astro pages plus the self-contained Worker
 pnpm preview   # Serve the built Worker and API locally
 ```

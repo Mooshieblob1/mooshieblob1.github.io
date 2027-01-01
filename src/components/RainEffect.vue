@@ -222,8 +222,8 @@ onUnmounted(() => {
 .rain-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .rain-back { z-index: 1; }
 .rain-front { z-index: 4; }
-.rain-toggle { position: absolute; right: max(24px, calc((100% - 1224px) / 2)); bottom: 24px; z-index: 6; display: inline-flex; gap: 9px; align-items: center; padding: 8px 12px; border: 1px solid #61789866; border-radius: 6px; background: #0a1021d9; color: #b7c6db; font-size: .8125rem; line-height: 1.4; cursor: pointer; }
+.rain-toggle { position: absolute; right: max(24px, calc((100% - 1224px) / 2)); bottom: 24px; z-index: 6; display: inline-flex; gap: 9px; align-items: center; justify-content: center; min-width: 128px; white-space: nowrap; padding: 8px 12px; border: 1px solid #61789866; border-radius: 6px; background: #0a1021d9; color: #b7c6db; font-size: .8125rem; line-height: 1.4; cursor: pointer; }
 .rain-toggle:hover { color: var(--yellow); border-color: #ffd23e80; }
 .rain-toggle svg { width: 14px; height: 14px; stroke: currentColor; stroke-width: 1.6; fill: none; stroke-linecap: round; stroke-linejoin: round; }
-@media(max-width: 600px) { .rain-toggle { right: 20px; bottom: 18px; } }
+@media(max-width: 600px) { .rain-toggle { right: 20px; bottom: 18px; min-height: 44px; } }
 </style>
