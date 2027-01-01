@@ -174,3 +174,36 @@ test('distributeMasonry handles empty, short, clamped, and invalid-dimension inp
     ['inf'],
   ]);
 });
+
+test('tall portrait prefers 720x720 WebP and builds compact ascending thumbnailSrcSet', () => {
+  const variants = [
+    { type: 'original', width: 1664, height: 2432, file_ext: 'png', url: 'https://cdn.aibooru.download/original/SA5uU62dbqSp.png' },
+    { type: 'sample', width: 850, height: 1242, file_ext: 'jpg', url: 'https://cdn.aibooru.download/sample/SA5uU62dbqSp.jpg' },
+    { type: '720x720', width: 493, height: 720, file_ext: 'webp', url: 'https://cdn.aibooru.download/720x720/SA5uU62dbqSp.webp' },
+    { type: '360x360', width: 246, height: 360, file_ext: 'jpg', url: 'https://cdn.aibooru.download/360x360/SA5uU62dbqSp.jpg' },
+    { type: '180x180', width: 123, height: 180, file_ext: 'jpg', url: 'https://cdn.aibooru.download/180x180/SA5uU62dbqSp.jpg' },
+  ];
+  const post = normalizePost({
+    id: 137951,
+    rating: 'g',
+    image_width: 1664,
+    image_height: 2432,
+    media_asset: { variants },
+  });
+  assert.equal(post.thumbnailUrls[0], '/api/media/720x720/SA5uU62dbqSp.webp');
+  assert.equal(
+    post.thumbnailSrcSet,
+    '/api/media/360x360/SA5uU62dbqSp.jpg 246w, /api/media/720x720/SA5uU62dbqSp.webp 493w',
+  );
+  assert.doesNotMatch(post.thumbnailSrcSet, /sample|original|180x180/);
+  assert.deepEqual(
+    post,
+    normalizePost({
+      id: 137951,
+      rating: 'g',
+      image_width: 1664,
+      image_height: 2432,
+      media_asset: { variants: variants.toReversed() },
+    }),
+  );
+});

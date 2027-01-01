@@ -74,7 +74,7 @@ export async function handleMediaRequest(request, { fetcher = fetch, cache, cont
     const headers = {
       'Content-Type': image.type, 'X-Content-Type-Options': 'nosniff',
       'Cross-Origin-Resource-Policy': 'same-origin',
-      'Cache-Control': 'public, max-age=86400, s-maxage=86400',
+      'Cache-Control': 'public, max-age=604800, s-maxage=604800, immutable',
     };
     if (request.method === 'HEAD') { await image.stream.cancel(); return new Response(null, { headers }); }
     const response = new Response(image.stream, { headers });

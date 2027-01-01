@@ -10,10 +10,14 @@ interface GalleryImage {
   width: number;
   height: number;
   thumbnailUrls: string[];
+  thumbnailSrcSet: string;
   fullUrls: string[];
   alt: string;
   postUrl: string;
 }
+
+const thumbnailSizes =
+  '(max-width: 650px) calc((100vw - 50px) / 2), (max-width: 1000px) calc((100vw - 96px) / 3), min(294px, calc((100vw - 144px) / 4))';
 
 const skeletonItems: Array<{ width: number; height: number }> = [
   { width: 3, height: 4 },
@@ -34,14 +38,21 @@ const images = ref<GalleryImage[]>([]);
 const loading = ref(true);
 const error = ref('');
 const attempts = ref<Record<number, number>>({});
+const loadedThumbs = ref<Record<number, string>>({});
 const selectedIndex = ref(-1);
 const selectedImage = computed(() => images.value[selectedIndex.value] || null);
+const selectedPreviewUrl = computed(() => {
+  const img = selectedImage.value;
+  if (!img) return '';
+  return loadedThumbs.value[img.id] || img.thumbnailUrls[attempts.value[img.id] || 0] || '';
+});
 const dialog = ref<HTMLDialogElement | null>(null);
 const fullAttempt = ref(0);
 const fullLoaded = ref(false);
 const columnCount = ref(4);
 const skeletonColumns = computed(() => distributeMasonry(skeletonItems, columnCount.value));
 const masonryColumns = computed(() => distributeMasonry(images.value, columnCount.value));
+const prefetchedUrls = new Set<string>();
 let controller: AbortController | null = null;
 let active = true;
 let previousFocus: HTMLElement | null = null;
@@ -67,6 +78,7 @@ async function fetchImages() {
     if (active && controller === request) {
       images.value = result;
       attempts.value = {};
+      loadedThumbs.value = {};
     }
   } catch (reason) {
     if (active && controller === request) {
@@ -102,6 +114,28 @@ function selectImage(index: number) {
 
 function closeImage() {
   dialog.value?.close();
+}
+
+function onThumbLoad(id: number, event: Event) {
+  const img = event.target as HTMLImageElement | null;
+  loadedThumbs.value[id] = img?.currentSrc || img?.src || '1';
+}
+
+function prefetchUrl(url: string | undefined) {
+  if (!url || prefetchedUrls.has(url)) return;
+  const nav = navigator as Navigator & { connection?: { saveData?: boolean } };
+  if (nav.connection?.saveData) return;
+  prefetchedUrls.add(url);
+  const probe = new Image();
+  probe.decoding = 'async';
+  probe.referrerPolicy = 'no-referrer';
+  probe.src = url;
+}
+
+function onFullLoad() {
+  fullLoaded.value = true;
+  prefetchUrl(images.value[selectedIndex.value + 1]?.fullUrls[0]);
+  prefetchUrl(images.value[selectedIndex.value - 1]?.fullUrls[0]);
 }
 
 function onClose() {
@@ -188,12 +222,17 @@ onUnmounted(() => {
               v-if="(attempts[entry.item.id] || 0) < entry.item.thumbnailUrls.length"
               :key="entry.item.thumbnailUrls[attempts[entry.item.id] || 0]"
               :src="entry.item.thumbnailUrls[attempts[entry.item.id] || 0]"
+              :srcset="(attempts[entry.item.id] || 0) === 0 && entry.item.thumbnailSrcSet ? entry.item.thumbnailSrcSet : undefined"
+              :sizes="(attempts[entry.item.id] || 0) === 0 && entry.item.thumbnailSrcSet ? thumbnailSizes : undefined"
               :alt="entry.item.alt"
               :width="entry.item.width"
               :height="entry.item.height"
-              loading="lazy"
+              :loading="entry.index < columnCount * 2 ? 'eager' : 'lazy'"
+              :fetchpriority="entry.index < columnCount ? 'high' : undefined"
               decoding="async"
               referrerpolicy="no-referrer"
+              :class="{ 'is-loaded': Boolean(loadedThumbs[entry.item.id]) }"
+              @load="onThumbLoad(entry.item.id, $event)"
               @error="attempts[entry.item.id] = (attempts[entry.item.id] || 0) + 1"
             />
             <span v-else class="image-unavailable">Preview unavailable</span>
@@ -225,14 +264,29 @@ onUnmounted(() => {
         </div>
         <div class="viewer-image">
           <img
+            v-if="selectedPreviewUrl && fullAttempt < selectedImage.fullUrls.length"
+            :key="`preview-${selectedImage.id}`"
+            :src="selectedPreviewUrl"
+            alt=""
+            aria-hidden="true"
+            :width="selectedImage.width"
+            :height="selectedImage.height"
+            referrerpolicy="no-referrer"
+            class="viewer-preview"
+            :class="{ 'is-hidden': fullLoaded }"
+          />
+          <img
             v-if="fullAttempt < selectedImage.fullUrls.length"
             :key="`${selectedImage.id}-${fullAttempt}`"
             :src="selectedImage.fullUrls[fullAttempt]"
             :alt="selectedImage.alt"
             :width="selectedImage.width"
             :height="selectedImage.height"
+            decoding="async"
             referrerpolicy="no-referrer"
-            @load="fullLoaded = true"
+            class="viewer-full"
+            :class="{ 'is-loaded': fullLoaded }"
+            @load="onFullLoad"
             @error="
               fullAttempt++;
               fullLoaded = false;
@@ -325,7 +379,11 @@ onUnmounted(() => {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  transition: transform 0.3s ease;
+  opacity: 0;
+  transition: opacity 0.25s ease, transform 0.3s ease;
+}
+.image-item img.is-loaded {
+  opacity: 1;
 }
 .image-item:hover img {
   transform: scale(1.025);
@@ -411,16 +469,35 @@ onUnmounted(() => {
   margin: 16px 0;
   overflow: hidden;
 }
-.viewer-image img {
+.viewer-preview,
+.viewer-full {
+  grid-area: 1 / 1;
   display: block;
-  width: auto;
-  height: auto;
-  max-width: 100%;
-  max-height: 100%;
+  width: 100%;
+  height: 100%;
   object-fit: contain;
+}
+.viewer-preview {
+  filter: blur(16px);
+  opacity: 0.9;
+  transition: opacity 0.2s ease;
+  pointer-events: none;
+}
+.viewer-preview.is-hidden {
+  opacity: 0;
+}
+.viewer-full {
+  position: relative;
+  z-index: 1;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+.viewer-full.is-loaded {
+  opacity: 1;
 }
 .viewer-loading {
   position: absolute;
+  z-index: 2;
   display: grid;
   place-items: center;
   width: 52px;
@@ -474,7 +551,9 @@ onUnmounted(() => {
 }
 @media (prefers-reduced-motion: reduce) {
   .image-item img,
-  .image-caption {
+  .image-caption,
+  .viewer-preview,
+  .viewer-full {
     transition: none;
   }
 }

@@ -67,6 +67,7 @@ test('media route streams verified bytes even with a generic upstream MIME type'
   });
   assert.equal(response.status, 200);
   assert.equal(response.headers.get('content-type'), 'image/png');
+  assert.equal(response.headers.get('cache-control'), 'public, max-age=604800, s-maxage=604800, immutable');
   assert.equal(response.headers.get('set-cookie'), null);
   assert.equal(response.headers.get('x-content-type-options'), 'nosniff');
   assert.deepEqual(new Uint8Array(await response.arrayBuffer()), png);
