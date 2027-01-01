@@ -141,6 +141,10 @@ test('gallery preloads feed, prioritizes above-the-fold tiles, and renders blurr
   assert.match(gallery, /:fetchpriority=/);
   assert.match(gallery, /:loading="entry\.index < columnCount \* 2 \? 'eager' : 'lazy'"/);
   assert.match(gallery, /viewer-preview/);
+  assert.match(gallery, /'--img-w'/);
+  assert.match(gallery, /'--img-h'/);
+  assert.match(gallery, /\.image-dialog\s*\{[^}]*width:\s*fit-content/);
+  assert.match(gallery, /\.viewer-preview,\s*\.viewer-full\s*\{[^}]*position:\s*absolute[^}]*inset:\s*0/s);
 });
 
 test('security invariants hold across src/', () => {
