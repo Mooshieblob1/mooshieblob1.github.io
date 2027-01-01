@@ -114,10 +114,10 @@ test('file_key posts normalize from cdn.aibooru.download and skip mp4 variants',
   ];
   const images = normalizeGallery(posts);
   assert.equal(images.length, 2);
-  assert.equal(images[0].thumbnailUrls[0], '/api/media/720x720/Ydl4ZZI4qxPG.webp');
-  assert.equal(images[0].fullUrls[0], '/api/media/original/Ydl4ZZI4qxPG.png');
-  assert.equal(images[1].thumbnailUrls[0], '/api/media/360x360/jbDXnjo9Qao9.jpg');
-  assert.equal(images[1].fullUrls[0], '/api/media/sample/jbDXnjo9Qao9.jpg');
+  assert.equal(images[0].thumbnailUrls[0], '/api/media/v2/720x720/Ydl4ZZI4qxPG.webp');
+  assert.equal(images[0].fullUrls[0], '/api/media/v2/original/Ydl4ZZI4qxPG.png');
+  assert.equal(images[1].thumbnailUrls[0], '/api/media/v2/360x360/jbDXnjo9Qao9.jpg');
+  assert.equal(images[1].fullUrls[0], '/api/media/v2/sample/jbDXnjo9Qao9.jpg');
   assert.ok(!images[1].fullUrls.some(url => url.endsWith('.mp4')));
 });
 
@@ -190,10 +190,10 @@ test('tall portrait prefers 720x720 WebP and builds compact ascending thumbnailS
     image_height: 2432,
     media_asset: { variants },
   });
-  assert.equal(post.thumbnailUrls[0], '/api/media/720x720/SA5uU62dbqSp.webp');
+  assert.equal(post.thumbnailUrls[0], '/api/media/v2/720x720/SA5uU62dbqSp.webp');
   assert.equal(
     post.thumbnailSrcSet,
-    '/api/media/360x360/SA5uU62dbqSp.jpg 246w, /api/media/720x720/SA5uU62dbqSp.webp 493w',
+    '/api/media/v2/360x360/SA5uU62dbqSp.jpg 246w, /api/media/v2/720x720/SA5uU62dbqSp.webp 493w',
   );
   assert.doesNotMatch(post.thumbnailSrcSet, /sample|original|180x180/);
   assert.deepEqual(

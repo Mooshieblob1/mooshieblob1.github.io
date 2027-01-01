@@ -1,6 +1,6 @@
 import { MEDIA_ORIGIN, MEDIA_PREFIX, validMediaPath } from '../src/lib/media.mjs';
 
-const MEDIA_CACHE_VERSION = '2';
+const MEDIA_LEGACY_PREFIX = '/api/media';
 const MEDIA_MAX_CACHE_BYTES = 10 * 1024 * 1024;
 const MEDIA_HEADER_TIMEOUT_MS = 20000;
 
@@ -104,9 +104,14 @@ async function inspectRaster(body, { expectedLength = null, headOnly = false } =
 export async function handleMediaRequest(request, { fetcher = fetch, cache, context } = {}) {
   if (!['GET', 'HEAD'].includes(request.method)) return mediaError('Method not allowed.', 405, { Allow: 'GET, HEAD' });
   const url = new URL(request.url);
-  const path = url.pathname.slice(MEDIA_PREFIX.length);
-  if (!url.pathname.startsWith(MEDIA_PREFIX + '/') || url.search || !validMediaPath(path)) return mediaError('Invalid image path.', 400);
-  const key = new Request(`${url.origin}${MEDIA_PREFIX}${path}?v=${MEDIA_CACHE_VERSION}`);
+  const prefix = url.pathname.startsWith(MEDIA_PREFIX + '/')
+    ? MEDIA_PREFIX
+    : url.pathname.startsWith(MEDIA_LEGACY_PREFIX + '/')
+      ? MEDIA_LEGACY_PREFIX
+      : null;
+  const path = prefix ? url.pathname.slice(prefix.length) : '';
+  if (!prefix || url.search || !validMediaPath(path)) return mediaError('Invalid image path.', 400);
+  const key = new Request(`${url.origin}${MEDIA_PREFIX}${path}`);
   const cached = cache ? await cache.match(key) : null;
   if (cached) return request.method === 'HEAD' ? new Response(null, cached) : cached;
   const controller = new AbortController();

@@ -6,16 +6,16 @@ import { normalizePost } from '../src/lib/gallery.mjs';
 const hash = 'b9a3dbf3505097135da1bbf68d6a75a9';
 const path = `/720x720/b9/a3/${hash}.webp`;
 const origin = 'https://cdn.aibooru.download';
-const request = (suffix = path, options) => new Request(`https://blob.example/api/media${suffix}`, options);
+const request = (suffix = path, options) => new Request(`https://blob.example/api/media/v2${suffix}`, options);
 const png = Uint8Array.from(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0AAAAABJRU5ErkJggg==', 'base64'));
 
 test('all thumbnail and modal candidates use same-origin media delivery', () => {
   const post = normalizePost({ id: 176191, rating: 'g', file_url: `${origin}/original/b9/a3/${hash}.png`,
     large_file_url: `${origin}/sample/b9/a3/sample-${hash}.jpg`,
     media_asset: { variants: [{ type: '720x720', width: 720, url: origin + path }] } });
-  assert.equal(post.thumbnailUrls[0], '/api/media' + path);
-  assert.equal(post.fullUrls[0], `/api/media/original/b9/a3/${hash}.png`);
-  assert.ok([...post.thumbnailUrls, ...post.fullUrls].every(url => url.startsWith('/api/media/')));
+  assert.equal(post.thumbnailUrls[0], '/api/media/v2' + path);
+  assert.equal(post.fullUrls[0], `/api/media/v2/original/b9/a3/${hash}.png`);
+  assert.ok([...post.thumbnailUrls, ...post.fullUrls].every(url => url.startsWith('/api/media/v2/')));
   assert.equal(post.postUrl, 'https://aibooru.online/posts/176191');
 });
 
@@ -36,8 +36,8 @@ test('AIbooru file_key media paths normalize to same-origin and stream verified 
       ],
     },
   });
-  assert.equal(post.thumbnailUrls[0], `/api/media/720x720/${fileKey}.webp`);
-  assert.equal(post.fullUrls[0], `/api/media/original/${fileKey}.png`);
+  assert.equal(post.thumbnailUrls[0], `/api/media/v2/720x720/${fileKey}.webp`);
+  assert.equal(post.fullUrls[0], `/api/media/v2/original/${fileKey}.png`);
 
   const response = await handleMediaRequest(request(`/720x720/${fileKey}.webp`), {
     fetcher: async (url, options) => {
@@ -107,7 +107,7 @@ test('verified images are cached and HEAD can reuse them without a CDN request',
   const pending = [];
   let saved;
   const cache = { match: async () => saved?.clone(), put: async (key, value) => {
-    assert.equal(key.url, `https://blob.example/api/media${path}?v=2`);
+    assert.equal(key.url, `https://blob.example/api/media/v2${path}`);
     saved = new Response(await value.arrayBuffer(), value);
   } };
   const response = await handleMediaRequest(request(), {
@@ -125,6 +125,12 @@ test('verified images are cached and HEAD can reuse them without a CDN request',
   assert.equal(head.headers.get('content-type'), 'image/png');
   assert.equal(head.headers.get('content-length'), String(png.byteLength));
   assert.equal(await head.text(), '');
+
+  const legacy = await handleMediaRequest(new Request(`https://blob.example/api/media${path}`), {
+    cache, fetcher: () => assert.fail('Legacy prefix missed v2 cache'),
+  });
+  assert.equal(legacy.status, 200);
+  assert.deepEqual(new Uint8Array(await legacy.arrayBuffer()), png);
 });
 
 test('large (>10 MB) or unknown-length images stream without caching via clone()', async () => {
