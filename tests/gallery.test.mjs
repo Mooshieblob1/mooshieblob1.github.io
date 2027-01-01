@@ -78,3 +78,45 @@ test('only General ratings can enter the feed or modal image list', async () => 
   await Promise.all(pending);
   assert.deepEqual(cachedPosts.map(post => post.rating), ['g']);
 });
+
+test('file_key posts normalize from cdn.aibooru.download and skip mp4 variants', () => {
+  const posts = [
+    {
+      id: 187476,
+      rating: 'g',
+      image_width: 896,
+      image_height: 1152,
+      file_url: 'https://cdn.aibooru.download/original/Ydl4ZZI4qxPG.png',
+      large_file_url: 'https://cdn.aibooru.download/sample/Ydl4ZZI4qxPG.jpg',
+      media_asset: {
+        file_key: 'Ydl4ZZI4qxPG',
+        variants: [
+          { type: '720x720', width: 560, height: 720, file_ext: 'webp', url: 'https://cdn.aibooru.download/720x720/Ydl4ZZI4qxPG.webp' },
+          { type: 'original', width: 896, height: 1152, file_ext: 'png', url: 'https://cdn.aibooru.download/original/Ydl4ZZI4qxPG.png' },
+        ],
+      },
+    },
+    {
+      id: 187477,
+      rating: 'g',
+      image_width: 720,
+      image_height: 720,
+      file_url: 'https://cdn.aibooru.download/original/jbDXnjo9Qao9.mp4',
+      large_file_url: 'https://cdn.aibooru.download/sample/jbDXnjo9Qao9.jpg',
+      media_asset: {
+        file_key: 'jbDXnjo9Qao9',
+        variants: [
+          { type: '360x360', width: 360, height: 360, file_ext: 'jpg', url: 'https://cdn.aibooru.download/360x360/jbDXnjo9Qao9.jpg' },
+          { type: 'original', width: 720, height: 720, file_ext: 'mp4', url: 'https://cdn.aibooru.download/original/jbDXnjo9Qao9.mp4' },
+        ],
+      },
+    },
+  ];
+  const images = normalizeGallery(posts);
+  assert.equal(images.length, 2);
+  assert.equal(images[0].thumbnailUrls[0], '/api/media/720x720/Ydl4ZZI4qxPG.webp');
+  assert.equal(images[0].fullUrls[0], '/api/media/original/Ydl4ZZI4qxPG.png');
+  assert.equal(images[1].thumbnailUrls[0], '/api/media/360x360/jbDXnjo9Qao9.jpg');
+  assert.equal(images[1].fullUrls[0], '/api/media/sample/jbDXnjo9Qao9.jpg');
+  assert.ok(!images[1].fullUrls.some(url => url.endsWith('.mp4')));
+});

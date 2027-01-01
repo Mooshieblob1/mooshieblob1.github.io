@@ -19,6 +19,38 @@ test('all thumbnail and modal candidates use same-origin media delivery', () => 
   assert.equal(post.postUrl, 'https://aibooru.online/posts/176191');
 });
 
+test('AIbooru file_key media paths normalize to same-origin and stream verified bytes', async () => {
+  const fileKey = 'Ydl4ZZI4qxPG';
+  const post = normalizePost({
+    id: 187476,
+    rating: 'g',
+    file_url: `${origin}/original/${fileKey}.png`,
+    large_file_url: `${origin}/sample/${fileKey}.jpg`,
+    preview_file_url: `${origin}/180x180/${fileKey}.jpg`,
+    media_asset: {
+      file_key: fileKey,
+      variants: [
+        { type: '180x180', width: 140, height: 180, file_ext: 'jpg', url: `${origin}/180x180/${fileKey}.jpg` },
+        { type: '720x720', width: 560, height: 720, file_ext: 'webp', url: `${origin}/720x720/${fileKey}.webp` },
+        { type: 'original', width: 896, height: 1152, file_ext: 'png', url: `${origin}/original/${fileKey}.png` },
+      ],
+    },
+  });
+  assert.equal(post.thumbnailUrls[0], `/api/media/720x720/${fileKey}.webp`);
+  assert.equal(post.fullUrls[0], `/api/media/original/${fileKey}.png`);
+
+  const response = await handleMediaRequest(request(`/720x720/${fileKey}.webp`), {
+    fetcher: async (url, options) => {
+      assert.equal(url, `${origin}/720x720/${fileKey}.webp`);
+      assert.equal(options.redirect, 'manual');
+      return new Response(png, { headers: { 'Content-Type': 'image/png' } });
+    },
+  });
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('content-type'), 'image/png');
+  assert.deepEqual(new Uint8Array(await response.arrayBuffer()), png);
+});
+
 test('media route streams verified bytes even with a generic upstream MIME type', async () => {
   const response = await handleMediaRequest(request(path, { headers: { Cookie: 'private', Authorization: 'secret' } }), {
     fetcher: async (url, options) => {
@@ -63,6 +95,9 @@ test('visitor-supplied destinations and invalid paths cannot trigger upstream re
     '?url=https://untrusted.example/image.png', path + '?url=https://untrusted.example',
     '//untrusted.example/image.png', '/original/00/00/' + hash + '.png',
     '/720x720/b9/a3/' + hash + '.svg', '/%2e%2e/secrets.png',
+    '/original/short.png', '/original/Ydl4ZZI4qxPG.svg',
+    '/original/Ydl4ZZI4qxPG.mp4', '/original/../Ydl4ZZI4qxPG.png',
+    '/unknown/Ydl4ZZI4qxPG.png',
   ]) assert.equal((await handleMediaRequest(request(suffix), { fetcher })).status, 400);
   assert.equal((await handleMediaRequest(request(path, { method: 'POST' }), { fetcher })).status, 405);
 });
