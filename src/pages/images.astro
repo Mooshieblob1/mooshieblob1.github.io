@@ -3,6 +3,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 import ImageGallery from '../components/ImageGallery.vue';
 ---
 <BaseLayout title="Images - Blob" description="General-rated AI images by Blob from AIbooru.">
+  <link slot="head" rel="preload" href="/api/images?rating=g" as="fetch" crossorigin="anonymous" />
   <div class="shell inner-page gallery-page">
     <div class="page-heading gallery-heading">
       <h1><span class="yellow">Images</span></h1>

@@ -23,6 +23,7 @@ const links = [{ href: '/', label: 'Profile' }, { href: '/images', label: 'Image
     <meta name="twitter:description" content={description} />
     <meta name="twitter:image" content="/assets/images/page.png" />
     <link rel="icon" type="image/x-icon" href="/favicon.ico" />
+    <slot name="head" />
     <title>{title}</title>
   </head>
   <body class:list={{ 'home-page': path === '/' }}>

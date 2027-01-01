@@ -21,7 +21,7 @@ The gallery requests `/api/images?rating=g` on the site's own origin. `server/ga
 
 `src/lib/gallery.mjs` validates the response, removes invalid/deleted/duplicate records, accepts legacy top-level image URLs, and selects optional media variants by size and type. Both thumbnails and full-size images fall back through available URLs. The native dialog supports focus management, arrow-key navigation, and Escape.
 
-CDN thumbnail and original URLs are served through `/api/media/...` on this site's origin. The Worker accepts only AIbooru's fixed CDN and content-addressed raster paths, does not follow redirects or forward visitor credentials, and checks image signatures before serving or caching a response. HTML error pages remain uncached errors instead of reaching an image element. Verified files stream through with the correct image content type and can be cached for a day.
+CDN thumbnail and original URLs are served through `/api/media/...` on this site's origin. The Worker accepts only AIbooru's fixed CDN and content-addressed raster paths, does not follow redirects or forward visitor credentials, and checks image signatures before serving or caching a response. HTML error pages remain uncached errors instead of reaching an image element. Verified files stream through with the correct image content type and can be cached for a week.
 
 Live upstream API and CDN availability still depends on AIbooru. Tests use fixtures and controlled HTTP responses; they do not imply a successful live upstream check.
 

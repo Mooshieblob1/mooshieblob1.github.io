@@ -133,6 +133,16 @@ test('dead legacy components and stores have been removed', () => {
   }
 });
 
+test('gallery preloads feed, prioritizes above-the-fold tiles, and renders blurred preview', () => {
+  const imagesPage = readFileSync(join(root, 'src', 'pages', 'images.astro'), 'utf8');
+  assert.match(imagesPage, /rel="preload"[^>]*href="\/api\/images\?rating=g"[^>]*as="fetch"/);
+
+  const gallery = readFileSync(join(root, 'src', 'components', 'ImageGallery.vue'), 'utf8');
+  assert.match(gallery, /:fetchpriority=/);
+  assert.match(gallery, /:loading="entry\.index < columnCount \* 2 \? 'eager' : 'lazy'"/);
+  assert.match(gallery, /viewer-preview/);
+});
+
 test('security invariants hold across src/', () => {
   for (const file of srcFiles) {
     const content = readFileSync(file, 'utf8');

@@ -16,26 +16,47 @@ function imageUrl(value) {
 }
 const uniqueUrls = values => [...new Set(values.map(imageUrl).filter(Boolean))];
 
+const longestEdge = v => Math.max(dimension(v.width), dimension(v.height));
+
 // AIbooru's optional variants are not ordered or guaranteed to have four entries.
 export function normalizePost(post) {
   if (!isRecord(post) || post.rating !== 'g' || !Number.isSafeInteger(Number(post.id)) || Number(post.id) <= 0 || post.is_deleted === true) return null;
   const asset = isRecord(post.media_asset) ? post.media_asset : {};
   const variants = (Array.isArray(asset.variants) ? asset.variants : [])
     .filter(v => isRecord(v) && imageUrl(v.url) && (!v.file_ext || imageExtensions.has(String(v.file_ext).toLowerCase())))
-    .sort((a, b) => dimension(a.width) - dimension(b.width));
+    .sort((a, b) => longestEdge(a) - longestEdge(b) || dimension(a.width) - dimension(b.width) || String(a.url).localeCompare(String(b.url)));
   const samples = variants.filter(v => v.type !== 'original');
-  const thumbnail = samples.find(v => dimension(v.width) >= 500) || samples.at(-1);
+  const thumbnail =
+    samples.find(v => v.type === '720x720') ||
+    samples.find(v => longestEdge(v) >= 500) ||
+    samples.at(-1);
   const originals = variants.filter(v => v.type === 'original');
   const fullUrls = uniqueUrls([post.file_url, ...originals.map(v => v.url), post.large_file_url, ...[...variants].reverse().map(v => v.url), post.preview_file_url]);
   const thumbnailUrls = uniqueUrls([thumbnail?.url, post.large_file_url, post.preview_file_url, ...[...samples].reverse().map(v => v.url), ...fullUrls]);
   if (!thumbnailUrls.length || !fullUrls.length) return null;
+  const srcSetEntries = [];
+  const seenWidths = new Set();
+  const compactThumbVariants = samples
+    .filter(v => v.type !== 'sample' && dimension(v.width) >= 200)
+    .sort((a, b) => dimension(a.width) - dimension(b.width));
+  for (const v of compactThumbVariants) {
+    const w = dimension(v.width);
+    if (seenWidths.has(w)) continue;
+    const resolved = imageUrl(v.url);
+    if (!resolved) continue;
+    const src = mediaSource(new URL(resolved));
+    if (!src) continue;
+    seenWidths.add(w);
+    srcSetEntries.push(`${src} ${w}w`);
+  }
+  const thumbnailSrcSet = srcSetEntries.length >= 2 ? srcSetEntries.join(', ') : '';
   const largest = variants.at(-1);
   const width = dimension(post.image_width) || dimension(asset.image_width) || dimension(asset.width) || dimension(largest?.width) || 1;
   const height = dimension(post.image_height) || dimension(asset.image_height) || dimension(asset.height) || dimension(largest?.height) || 1;
   const tags = typeof post.tag_string === 'string' ? post.tag_string : '';
   const characters = typeof post.tag_string_character === 'string' ? post.tag_string_character : '';
   const caption = (characters || tags).split(' ').filter(Boolean).slice(0, 8).join(', ').replaceAll('_', ' ');
-  return { id: Number(post.id), width, height, thumbnailUrls: thumbnailUrls.map(url => mediaSource(new URL(url))), fullUrls: fullUrls.map(url => mediaSource(new URL(url))), alt: caption || `AIbooru image ${post.id}`, postUrl: `https://aibooru.online/posts/${Number(post.id)}` };
+  return { id: Number(post.id), width, height, thumbnailUrls: thumbnailUrls.map(url => mediaSource(new URL(url))), thumbnailSrcSet, fullUrls: fullUrls.map(url => mediaSource(new URL(url))), alt: caption || `AIbooru image ${post.id}`, postUrl: `https://aibooru.online/posts/${Number(post.id)}` };
 }
 
 export function normalizeGallery(payload) {
