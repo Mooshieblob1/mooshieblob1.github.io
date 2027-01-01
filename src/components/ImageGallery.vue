@@ -252,7 +252,11 @@ onUnmounted(() => {
       @click.self="closeImage"
       @keydown="onKeydown"
     >
-      <div v-if="selectedImage" class="viewer">
+      <div
+        v-if="selectedImage"
+        class="viewer"
+        :style="{ '--img-w': String(selectedImage.width), '--img-h': String(selectedImage.height) }"
+      >
         <div class="viewer-toolbar">
           <span class="viewer-counter tabular-nums">{{ selectedIndex + 1 }} / {{ images.length }}</span>
           <InfoTip
@@ -417,8 +421,8 @@ onUnmounted(() => {
 .image-dialog {
   position: fixed;
   inset: 0;
-  width: min(1200px, calc(100vw - 40px));
-  max-width: none;
+  width: fit-content;
+  max-width: calc(100vw - 40px);
   max-height: calc(100dvh - 40px);
   padding: 0;
   margin: auto;
@@ -433,6 +437,11 @@ onUnmounted(() => {
   backdrop-filter: blur(8px);
 }
 .viewer {
+  --viewer-max-w: min(1156px, calc(100vw - 84px));
+  --viewer-max-h: max(240px, calc(100dvh - 240px));
+  --fitted-w: min(var(--viewer-max-w), calc(var(--viewer-max-h) * var(--img-w, 1) / var(--img-h, 1)));
+  --fitted-h: calc(var(--fitted-w) * var(--img-h, 1) / var(--img-w, 1));
+  min-width: min(380px, calc(100vw - 40px));
   padding: 16px 22px;
 }
 .viewer-toolbar {
@@ -462,16 +471,19 @@ onUnmounted(() => {
 }
 .viewer-image {
   position: relative;
-  height: min(calc(100dvh - 240px), 760px);
-  min-height: 280px;
+  width: var(--fitted-w);
+  height: var(--fitted-h);
   display: grid;
   place-items: center;
-  margin: 16px 0;
+  margin: 16px auto;
   overflow: hidden;
+  border-radius: 8px;
+  background: var(--surface, #101a30);
 }
 .viewer-preview,
 .viewer-full {
-  grid-area: 1 / 1;
+  position: absolute;
+  inset: 0;
   display: block;
   width: 100%;
   height: 100%;
@@ -479,6 +491,7 @@ onUnmounted(() => {
 }
 .viewer-preview {
   filter: blur(16px);
+  transform: scale(1.06);
   opacity: 0.9;
   transition: opacity 0.2s ease;
   pointer-events: none;
@@ -487,7 +500,6 @@ onUnmounted(() => {
   opacity: 0;
 }
 .viewer-full {
-  position: relative;
   z-index: 1;
   opacity: 0;
   transition: opacity 0.2s ease;
@@ -507,7 +519,9 @@ onUnmounted(() => {
   pointer-events: none;
 }
 .viewer-error {
-  padding: 40px 20px;
+  position: relative;
+  z-index: 2;
+  padding: 24px 20px;
   text-align: center;
 }
 .viewer-error a {
@@ -543,10 +557,14 @@ onUnmounted(() => {
     display: none;
   }
   .viewer {
+    --viewer-max-w: calc(100vw - 40px);
+    --viewer-max-h: max(220px, calc(100dvh - 200px));
+    min-width: min(320px, calc(100vw - 16px));
     padding: 12px;
   }
   .image-dialog {
-    width: calc(100vw - 16px);
+    max-width: calc(100vw - 16px);
+    max-height: calc(100dvh - 16px);
   }
 }
 @media (prefers-reduced-motion: reduce) {
