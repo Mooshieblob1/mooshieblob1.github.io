@@ -107,12 +107,15 @@ test('verified images are cached and HEAD can reuse them without a CDN request',
   const pending = [];
   let saved;
   const cache = { match: async () => saved?.clone(), put: async (key, value) => {
-    assert.equal(key.url, 'https://blob.example/api/media' + path);
+    assert.equal(key.url, `https://blob.example/api/media${path}?v=2`);
     saved = new Response(await value.arrayBuffer(), value);
   } };
   const response = await handleMediaRequest(request(), {
-    fetcher: async () => new Response(png), cache, context: { waitUntil: promise => pending.push(promise) },
+    fetcher: async () => new Response(png, { headers: { 'Content-Length': String(png.byteLength) } }),
+    cache,
+    context: { waitUntil: promise => pending.push(promise) },
   });
+  assert.equal(response.headers.get('content-length'), String(png.byteLength));
   await response.arrayBuffer();
   await Promise.all(pending);
   const head = await handleMediaRequest(request(path, { method: 'HEAD' }), {
@@ -120,5 +123,61 @@ test('verified images are cached and HEAD can reuse them without a CDN request',
   });
   assert.equal(head.status, 200);
   assert.equal(head.headers.get('content-type'), 'image/png');
+  assert.equal(head.headers.get('content-length'), String(png.byteLength));
   assert.equal(await head.text(), '');
+});
+
+test('large (>10 MB) or unknown-length images stream without caching via clone()', async () => {
+  const pending = [];
+  const cache = {
+    match: async () => null,
+    put: () => assert.fail('Unexpected cache.put() on uncacheable or oversized stream'),
+  };
+  const chunked = await handleMediaRequest(request(), {
+    fetcher: async () => new Response(png),
+    cache,
+    context: { waitUntil: promise => pending.push(promise) },
+  });
+  assert.equal(chunked.status, 200);
+  assert.equal(chunked.headers.get('content-length'), null);
+  assert.deepEqual(new Uint8Array(await chunked.arrayBuffer()), png);
+  await Promise.all(pending);
+
+  const overCapLength = 15087224;
+  const bigHeaderStream = new ReadableStream({
+    start(controller) {
+      controller.enqueue(png.slice(0, 16));
+      controller.enqueue(png.slice(16));
+      controller.close();
+    },
+  });
+  const big = await handleMediaRequest(request(), {
+    fetcher: async () => new Response(bigHeaderStream, { headers: { 'Content-Length': String(overCapLength) } }),
+    cache,
+    context: { waitUntil: promise => pending.push(promise) },
+  });
+  assert.equal(big.status, 200);
+  assert.equal(big.headers.get('content-length'), String(overCapLength));
+  assert.deepEqual(new Uint8Array(await big.arrayBuffer()), png);
+  await Promise.all(pending);
+});
+
+test('truncated upstream payload detected during prefix read is rejected and never cached', async () => {
+  const shortPng = png.slice(0, 20);
+  const response = await handleMediaRequest(request(), {
+    fetcher: async () => new Response(shortPng, { headers: { 'Content-Length': String(png.byteLength) } }),
+    cache: { match: async () => null, put: () => assert.fail('Truncated image was cached') },
+    context: { waitUntil: () => assert.fail('Truncated image was cached') },
+  });
+  assert.equal(response.status, 502);
+  assert.equal(response.headers.get('cache-control'), 'no-store');
+});
+
+test('upstream timeout returns 504 with upstream-timeout header', async () => {
+  const response = await handleMediaRequest(request(), {
+    fetcher: async () => { throw new DOMException('The operation was aborted due to timeout', 'TimeoutError'); },
+  });
+  assert.equal(response.status, 504);
+  assert.equal(response.headers.get('cache-control'), 'no-store');
+  assert.equal(response.headers.get('x-gallery-failure'), 'upstream-timeout');
 });

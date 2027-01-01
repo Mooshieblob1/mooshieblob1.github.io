@@ -1,8 +1,20 @@
 import { MEDIA_ORIGIN, MEDIA_PREFIX, validMediaPath } from '../src/lib/media.mjs';
 
+const MEDIA_CACHE_VERSION = '2';
+const MEDIA_MAX_CACHE_BYTES = 10 * 1024 * 1024;
+const MEDIA_HEADER_TIMEOUT_MS = 20000;
+
 const mediaError = (message, status, headers = {}) => Response.json({ error: message }, {
   status, headers: { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', ...headers },
 });
+
+function parseContentLength(value) {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  if (!/^\d+$/.test(trimmed)) return null;
+  const parsed = Number(trimmed);
+  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
+}
 
 function rasterType(bytes) {
   const starts = values => values.every((value, index) => bytes[index] === value);
@@ -15,35 +27,78 @@ function rasterType(bytes) {
   return null;
 }
 
-// Read only a short prefix; large originals continue streaming without buffering.
-async function inspectRaster(body) {
+function createPassThroughStream(expectedLength) {
+  if (expectedLength !== null && typeof globalThis.FixedLengthStream === 'function') {
+    return new globalThis.FixedLengthStream(expectedLength);
+  }
+  if (typeof globalThis.IdentityTransformStream === 'function') {
+    return new globalThis.IdentityTransformStream();
+  }
+  return new TransformStream();
+}
+
+// Inspect only the magic-byte prefix; hand remaining bytes off to native pipeTo.
+async function inspectRaster(body, { expectedLength = null, headOnly = false } = {}) {
   const reader = body.getReader();
   const chunks = [];
   const prefix = new Uint8Array(32);
   let length = 0;
+  let lastDone = false;
   try {
     while (length < prefix.length) {
       const { value, done } = await reader.read();
-      if (done) break;
+      if (done) {
+        lastDone = true;
+        break;
+      }
+      if (!value || value.byteLength === 0) continue;
       chunks.push(value);
       const part = value.subarray(0, prefix.length - length);
       prefix.set(part, length);
       length += part.length;
     }
     const type = rasterType(prefix.subarray(0, length));
-    if (!type) { await reader.cancel(); return null; }
-    const stream = new ReadableStream({
-      start(controller) { for (const chunk of chunks) controller.enqueue(chunk); },
-      async pull(controller) {
-        try {
-          const { value, done } = await reader.read();
-          if (done) controller.close(); else controller.enqueue(value);
-        } catch (error) { controller.error(error); }
-      },
-      cancel(reason) { return reader.cancel(reason); },
-    });
-    return { type, stream };
-  } catch (error) { await reader.cancel().catch(() => {}); throw error; }
+    if (!type) {
+      await reader.cancel();
+      return null;
+    }
+    if (headOnly) {
+      await reader.cancel();
+      return { type, body: null, pump: null };
+    }
+    reader.releaseLock();
+    if (lastDone) {
+      let totalRead = 0;
+      for (const chunk of chunks) totalRead += chunk.byteLength;
+      if (expectedLength !== null && totalRead !== expectedLength) return null;
+      const merged = new Uint8Array(totalRead);
+      let offset = 0;
+      for (const chunk of chunks) {
+        merged.set(chunk, offset);
+        offset += chunk.byteLength;
+      }
+      return { type, body: merged, pump: null };
+    }
+    const transform = createPassThroughStream(expectedLength);
+    const pump = (async () => {
+      const writer = transform.writable.getWriter();
+      try {
+        for (const chunk of chunks) {
+          if (chunk.byteLength > 0) await writer.write(chunk);
+        }
+      } catch (error) {
+        await body.cancel(error).catch(() => {});
+        throw error;
+      } finally {
+        writer.releaseLock();
+      }
+      await body.pipeTo(transform.writable);
+    })();
+    return { type, body: transform.readable, pump };
+  } catch (error) {
+    await reader.cancel().catch(() => {});
+    throw error;
+  }
 }
 
 export async function handleMediaRequest(request, { fetcher = fetch, cache, context } = {}) {
@@ -51,36 +106,53 @@ export async function handleMediaRequest(request, { fetcher = fetch, cache, cont
   const url = new URL(request.url);
   const path = url.pathname.slice(MEDIA_PREFIX.length);
   if (!url.pathname.startsWith(MEDIA_PREFIX + '/') || url.search || !validMediaPath(path)) return mediaError('Invalid image path.', 400);
-  const key = new Request(url.origin + MEDIA_PREFIX + path);
+  const key = new Request(`${url.origin}${MEDIA_PREFIX}${path}?v=${MEDIA_CACHE_VERSION}`);
   const cached = cache ? await cache.match(key) : null;
   if (cached) return request.method === 'HEAD' ? new Response(null, cached) : cached;
+  const controller = new AbortController();
+  const headerTimer = setTimeout(() => controller.abort(), MEDIA_HEADER_TIMEOUT_MS);
   try {
     const upstream = await fetcher(MEDIA_ORIGIN + path, {
       headers: { Accept: 'image/avif,image/webp,image/png,image/jpeg,image/gif', 'User-Agent': 'MooshieblobGallery/1.0 (https://mooshieblob.com)' },
-      redirect: 'manual', signal: AbortSignal.timeout(30000),
+      redirect: 'manual',
+      signal: controller.signal,
     });
     if (!upstream.ok || !upstream.body) {
+      clearTimeout(headerTimer);
       await upstream.body?.cancel();
       console.warn('Gallery media upstream failed:', upstream.status);
       return mediaError(`The image host returned HTTP ${upstream.status}.`, 502, { 'X-Gallery-Upstream-Status': String(upstream.status) });
     }
-    // A CDN error/challenge page must never be served or cached as an image.
-    // Detect actual bytes so a valid image with a generic MIME type still works.
-    const image = await inspectRaster(upstream.body);
+    const expectedLength = parseContentLength(upstream.headers.get('Content-Length'));
+    // Detect magic bytes before streaming; FixedLengthStream enforces Content-Length on Workers.
+    const image = await inspectRaster(upstream.body, {
+      expectedLength,
+      headOnly: request.method === 'HEAD',
+    });
+    clearTimeout(headerTimer);
     if (!image) {
-      console.warn('Gallery media upstream returned a non-image:', upstream.headers.get('Content-Type'));
+      console.warn('Gallery media upstream returned a non-image or truncated payload:', upstream.headers.get('Content-Type'));
       return mediaError('The image host returned an invalid image.', 502);
     }
     const headers = {
-      'Content-Type': image.type, 'X-Content-Type-Options': 'nosniff',
+      'Content-Type': image.type,
+      'X-Content-Type-Options': 'nosniff',
       'Cross-Origin-Resource-Policy': 'same-origin',
       'Cache-Control': 'public, max-age=604800, s-maxage=604800, immutable',
     };
-    if (request.method === 'HEAD') { await image.stream.cancel(); return new Response(null, { headers }); }
-    const response = new Response(image.stream, { headers });
-    if (cache && context) context.waitUntil(cache.put(key, response.clone()).catch(() => {}));
+    if (expectedLength !== null) headers['Content-Length'] = String(expectedLength);
+    if (request.method === 'HEAD') return new Response(null, { headers });
+    if (image.pump) {
+      const tracked = image.pump.catch(() => {});
+      if (context) context.waitUntil(tracked);
+    }
+    const response = new Response(image.body, { headers });
+    if (cache && context && expectedLength !== null && expectedLength <= MEDIA_MAX_CACHE_BYTES) {
+      context.waitUntil(cache.put(key, response.clone()).catch(() => {}));
+    }
     return response;
   } catch (error) {
+    clearTimeout(headerTimer);
     console.warn('Gallery media request failed:', error.name, error.message);
     const timedOut = error.name === 'TimeoutError' || error.name === 'AbortError';
     return mediaError(timedOut ? 'The image host timed out.' : 'The image host could not be reached.', timedOut ? 504 : 502,
