@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizePost, normalizeGallery, loadGallery } from '../src/lib/gallery.mjs';
+import { normalizePost, normalizeGallery, loadGallery, distributeMasonry } from '../src/lib/gallery.mjs';
 
 test('classic fields work without media_asset', () => {
   const image = normalizePost({ id: 1, rating: 'g', file_url: '/original.png', large_file_url: '/sample.jpg', image_width: 800, image_height: 1200 });
@@ -119,4 +119,58 @@ test('file_key posts normalize from cdn.aibooru.download and skip mp4 variants',
   assert.equal(images[1].thumbnailUrls[0], '/api/media/360x360/jbDXnjo9Qao9.jpg');
   assert.equal(images[1].fullUrls[0], '/api/media/sample/jbDXnjo9Qao9.jpg');
   assert.ok(!images[1].fullUrls.some(url => url.endsWith('.mp4')));
+});
+
+test('distributeMasonry fills top row left-to-right and balances shortest columns', () => {
+  const items = [
+    { id: 'a', width: 100, height: 300 }, // ratio 3.0 -> col 0 (3.05)
+    { id: 'b', width: 100, height: 100 }, // ratio 1.0 -> col 1 (1.05)
+    { id: 'c', width: 100, height: 100 }, // ratio 1.0 -> col 2 (1.05)
+    { id: 'd', width: 100, height: 100 }, // ratio 1.0 -> col 3 (1.05)
+    { id: 'e', width: 100, height: 100 }, // -> col 1 (2.10)
+    { id: 'f', width: 100, height: 100 }, // -> col 2 (2.10)
+    { id: 'g', width: 100, height: 100 }, // -> col 3 (2.10)
+    { id: 'h', width: 100, height: 100 }, // -> col 1 (3.15)
+    { id: 'i', width: 100, height: 100 }, // -> col 2 (3.15)
+    { id: 'j', width: 100, height: 100 }, // -> col 3 (3.15)
+    { id: 'k', width: 100, height: 100 }, // -> col 0 (4.10)
+  ];
+  const cols = distributeMasonry(items, 4);
+  assert.equal(cols.length, 4);
+  assert.deepEqual(cols.map(col => col[0].item.id), ['a', 'b', 'c', 'd']);
+  assert.deepEqual(cols.map(col => col.map(entry => entry.item.id)), [
+    ['a', 'k'],
+    ['b', 'e', 'h'],
+    ['c', 'f', 'i'],
+    ['d', 'g', 'j'],
+  ]);
+  const indexed = cols.flat().sort((x, y) => x.index - y.index);
+  assert.deepEqual(indexed.map(entry => entry.index), items.map((_, i) => i));
+  assert.deepEqual(indexed.map(entry => entry.item.id), items.map(item => item.id));
+});
+
+test('distributeMasonry handles empty, short, clamped, and invalid-dimension inputs', () => {
+  assert.deepEqual(distributeMasonry([], 4), [[], [], [], []]);
+  assert.deepEqual(
+    distributeMasonry([{ id: 1, width: 1, height: 1 }, { id: 2, width: 1, height: 1 }], 4).map(col => col.map(e => e.index)),
+    [[0], [1], [], []],
+  );
+  for (const badCount of [0, -2, NaN]) {
+    const single = distributeMasonry([{ id: 1 }, { id: 2 }], badCount);
+    assert.equal(single.length, 1);
+    assert.deepEqual(single[0].map(e => e.index), [0, 1]);
+  }
+  const fallback = distributeMasonry([
+    { id: 'missing' },
+    { id: 'zero', width: 0, height: 500 },
+    { id: 'neg', width: -10, height: 10 },
+    { id: 'inf', width: Infinity, height: 10 },
+    { id: 'fifth', width: 100, height: 100 },
+  ], 4);
+  assert.deepEqual(fallback.map(col => col.map(e => e.item.id)), [
+    ['missing', 'fifth'],
+    ['zero'],
+    ['neg'],
+    ['inf'],
+  ]);
 });
