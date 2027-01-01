@@ -60,3 +60,33 @@ export async function loadGallery({ fetcher = fetch, signal, endpoint = GALLERY_
   catch { throw new Error('The image feed returned an unreadable response. Please try again shortly.'); }
   return normalizeGallery(payload);
 }
+
+const GAP_WEIGHT = 0.05;
+
+/**
+ * Distributes items left-to-right into the shortest accumulated masonry column.
+ * @template {{ width?: number, height?: number }} T
+ * @param {readonly T[]} items
+ * @param {number} columnCount
+ * @returns {Array<Array<{ item: T, index: number }>>}
+ */
+export function distributeMasonry(items, columnCount) {
+  const count = Math.max(1, Math.floor(Number(columnCount) || 1));
+  /** @type {Array<Array<{ item: T, index: number }>>} */
+  const columns = Array.from({ length: count }, () => []);
+  const heights = new Array(count).fill(0);
+  if (!Array.isArray(items)) return columns;
+  for (let index = 0; index < items.length; index++) {
+    const item = items[index];
+    let best = 0;
+    for (let c = 1; c < count; c++) {
+      if (heights[c] < heights[best]) best = c;
+    }
+    const w = Number(item?.width);
+    const h = Number(item?.height);
+    const ratio = Number.isFinite(w) && Number.isFinite(h) && w > 0 && h > 0 ? h / w : 1;
+    columns[best].push({ item, index });
+    heights[best] += ratio + GAP_WEIGHT;
+  }
+  return columns;
+}

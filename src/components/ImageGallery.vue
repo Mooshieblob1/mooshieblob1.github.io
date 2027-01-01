@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue';
-import { loadGallery } from '../lib/gallery.mjs';
+import { loadGallery, distributeMasonry } from '../lib/gallery.mjs';
 import Spinner from './ui/Spinner.vue';
 import Skeleton from './ui/Skeleton.vue';
 import InfoTip from './ui/InfoTip.vue';
@@ -15,19 +15,19 @@ interface GalleryImage {
   postUrl: string;
 }
 
-const skeletonRatios = [
-  '3 / 4',
-  '4 / 5',
-  '1 / 1',
-  '4 / 3',
-  '2 / 3',
-  '3 / 4',
-  '5 / 4',
-  '3 / 4',
-  '4 / 5',
-  '2 / 3',
-  '1 / 1',
-  '3 / 4',
+const skeletonItems: Array<{ width: number; height: number }> = [
+  { width: 3, height: 4 },
+  { width: 4, height: 5 },
+  { width: 1, height: 1 },
+  { width: 4, height: 3 },
+  { width: 2, height: 3 },
+  { width: 3, height: 4 },
+  { width: 5, height: 4 },
+  { width: 3, height: 4 },
+  { width: 4, height: 5 },
+  { width: 2, height: 3 },
+  { width: 1, height: 1 },
+  { width: 3, height: 4 },
 ];
 
 const images = ref<GalleryImage[]>([]);
@@ -39,10 +39,21 @@ const selectedImage = computed(() => images.value[selectedIndex.value] || null);
 const dialog = ref<HTMLDialogElement | null>(null);
 const fullAttempt = ref(0);
 const fullLoaded = ref(false);
+const columnCount = ref(4);
+const skeletonColumns = computed(() => distributeMasonry(skeletonItems, columnCount.value));
+const masonryColumns = computed(() => distributeMasonry(images.value, columnCount.value));
 let controller: AbortController | null = null;
 let active = true;
 let previousFocus: HTMLElement | null = null;
 let previousOverflow = '';
+let mobileQuery: MediaQueryList | null = null;
+let tabletQuery: MediaQueryList | null = null;
+
+function updateColumnCount() {
+  if (mobileQuery?.matches) columnCount.value = 2;
+  else if (tabletQuery?.matches) columnCount.value = 3;
+  else columnCount.value = 4;
+}
 
 async function fetchImages() {
   controller?.abort();
@@ -110,10 +121,19 @@ function onKeydown(event: KeyboardEvent) {
   }
 }
 
-onMounted(fetchImages);
+onMounted(() => {
+  mobileQuery = window.matchMedia('(max-width: 650px)');
+  tabletQuery = window.matchMedia('(max-width: 1000px)');
+  updateColumnCount();
+  mobileQuery.addEventListener('change', updateColumnCount);
+  tabletQuery.addEventListener('change', updateColumnCount);
+  fetchImages();
+});
 onUnmounted(() => {
   active = false;
   controller?.abort();
+  mobileQuery?.removeEventListener('change', updateColumnCount);
+  tabletQuery?.removeEventListener('change', updateColumnCount);
   if (selectedIndex.value !== -1) document.body.style.overflow = previousOverflow;
   dialog.value?.close();
 });
@@ -126,8 +146,13 @@ onUnmounted(() => {
         <Skeleton width="84px" height="20px" radius="6px" />
       </div>
       <div class="image-grid" aria-hidden="true">
-        <div v-for="(ratio, idx) in skeletonRatios" :key="idx" class="skeleton-item">
-          <Skeleton :aspect-ratio="ratio" radius="10px" />
+        <div v-for="(column, colIndex) in skeletonColumns" :key="colIndex" class="masonry-column">
+          <Skeleton
+            v-for="entry in column"
+            :key="entry.index"
+            :aspect-ratio="`${entry.item.width} / ${entry.item.height}`"
+            radius="10px"
+          />
         </div>
       </div>
     </div>
@@ -149,33 +174,35 @@ onUnmounted(() => {
         />
       </div>
       <div class="image-grid">
-        <button
-          v-for="(item, index) in images"
-          :key="item.id"
-          type="button"
-          class="image-item"
-          :style="{ aspectRatio: `${item.width} / ${item.height}` }"
-          :aria-label="`View ${item.alt}`"
-          @click="openImage(index)"
-        >
-          <img
-            v-if="(attempts[item.id] || 0) < item.thumbnailUrls.length"
-            :key="item.thumbnailUrls[attempts[item.id] || 0]"
-            :src="item.thumbnailUrls[attempts[item.id] || 0]"
-            :alt="item.alt"
-            :width="item.width"
-            :height="item.height"
-            loading="lazy"
-            decoding="async"
-            referrerpolicy="no-referrer"
-            @error="attempts[item.id] = (attempts[item.id] || 0) + 1"
-          />
-          <span v-else class="image-unavailable">Preview unavailable</span>
-          <span class="image-caption">
-            <span class="tabular-nums">#{{ item.id }}</span>
-            <span aria-hidden="true">↗</span>
-          </span>
-        </button>
+        <div v-for="(column, colIndex) in masonryColumns" :key="colIndex" class="masonry-column">
+          <button
+            v-for="entry in column"
+            :key="entry.item.id"
+            type="button"
+            class="image-item"
+            :style="{ aspectRatio: `${entry.item.width} / ${entry.item.height}` }"
+            :aria-label="`View ${entry.item.alt}`"
+            @click="openImage(entry.index)"
+          >
+            <img
+              v-if="(attempts[entry.item.id] || 0) < entry.item.thumbnailUrls.length"
+              :key="entry.item.thumbnailUrls[attempts[entry.item.id] || 0]"
+              :src="entry.item.thumbnailUrls[attempts[entry.item.id] || 0]"
+              :alt="entry.item.alt"
+              :width="entry.item.width"
+              :height="entry.item.height"
+              loading="lazy"
+              decoding="async"
+              referrerpolicy="no-referrer"
+              @error="attempts[entry.item.id] = (attempts[entry.item.id] || 0) + 1"
+            />
+            <span v-else class="image-unavailable">Preview unavailable</span>
+            <span class="image-caption">
+              <span class="tabular-nums">#{{ entry.item.id }}</span>
+              <span aria-hidden="true">↗</span>
+            </span>
+          </button>
+        </div>
       </div>
     </template>
     <dialog
@@ -270,20 +297,23 @@ onUnmounted(() => {
   margin-bottom: 22px;
 }
 .image-grid {
-  columns: 4;
-  column-gap: 16px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
 }
-.skeleton-item {
-  break-inside: avoid;
-  margin: 0 0 16px;
+.masonry-column {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
 }
 .image-item {
   display: block;
   width: 100%;
-  break-inside: avoid;
   overflow: hidden;
   position: relative;
-  margin: 0 0 16px;
+  margin: 0;
   padding: 0;
   border: 0;
   border-radius: 10px;
@@ -418,17 +448,22 @@ onUnmounted(() => {
 }
 @media (max-width: 1000px) {
   .image-grid {
-    columns: 3;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .gallery-loading .masonry-column:nth-child(n + 4) {
+    display: none;
   }
 }
 @media (max-width: 650px) {
   .image-grid {
-    columns: 2;
-    column-gap: 10px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
   }
-  .image-item,
-  .skeleton-item {
-    margin-bottom: 10px;
+  .masonry-column {
+    gap: 10px;
+  }
+  .gallery-loading .masonry-column:nth-child(n + 3) {
+    display: none;
   }
   .viewer {
     padding: 12px;
